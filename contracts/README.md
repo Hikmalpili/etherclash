@@ -1,57 +1,148 @@
-# Sample Hardhat 3 Project (`node:test` and `viem`)
 
-This project showcases a Hardhat 3 project using the native Node.js test runner (`node:test`) and the `viem` library for Ethereum interactions.
+# EtherClash Smart Contracts
 
-To learn more about Hardhat 3, please visit the [Getting Started guide](https://hardhat.org/docs/getting-started#getting-started-with-hardhat-3). To share your feedback, join our [Hardhat 3](https://hardhat.org/hardhat3-telegram-group) Telegram group or [open an issue](https://github.com/NomicFoundation/hardhat/issues/new) in our GitHub issue tracker.
+EtherClash: Battle of Realms is a Web3 turn-based
+card battle game that combines off-chain gameplay
+with blockchain-based NFT ownership.
 
-## Project Overview
+## Features
 
-This example project includes:
+- ERC-721 NFT card ownership
+- Card type registration
+- NFT minting and transfer
+- Card evolution
+- Card fusion with burn-and-mint mechanics
+- On-chain fusion recipe registry
+- NFT metadata management
+- Reentrancy protection
+- Transaction rollback protection
 
-- A simple Hardhat configuration file.
-- Foundry-compatible Solidity unit tests.
-- TypeScript integration tests using [`node:test`](https://nodejs.org/api/test.html), the new Node.js native test runner, and [`viem`](https://viem.sh/).
-- Examples demonstrating how to connect to different types of networks, including locally simulating OP mainnet.
+## Technology Stack
 
-## Usage
+- Solidity 0.8.39
+- Hardhat 3
+- OpenZeppelin Contracts 5
+- TypeScript
+- Viem
+- Ethereum Sepolia Testnet (planned)
+- IPFS Metadata (planned)
 
-### Running Tests
+## Project Structure
 
-To run all the tests in the project, execute the following command:
+contracts/
+  EtherClashNFT.sol
+  mocks/
+    MockNFTReceiver.sol
 
-```shell
+test/
+  EtherClashNFT.ts
+  CardFusion.ts
+  Security.ts
+
+ignition/
+  modules/ (planned)
+
+hardhat.config.ts
+package.json
+tsconfig.json
+
+## Installation
+
+```bash
+npm ci
+```
+
+## Compilation
+
+```bash
+npx hardhat compile
+```
+
+## Testing
+
+```bash
 npx hardhat test
 ```
 
-You can also selectively run the Solidity or `node:test` tests:
+## Type Checking
 
-```shell
-npx hardhat test solidity
-npx hardhat test nodejs
+```bash
+npx tsc --noEmit
 ```
 
-### Make a deployment to Sepolia
+## Test Results
 
-This project includes an example Ignition module to deploy the contract. You can deploy this module to a locally simulated chain or to Sepolia.
+| Test Suite | Passed |
+| --- | ---: |
+| EtherClashNFT | 26 |
+| Card Fusion | 25 |
+| Security Testing | 9 |
+| Total | 60 |
 
-To run the deployment to a local chain:
+## Card Evolution
 
-```shell
-npx hardhat ignition deploy ignition/modules/Counter.ts
-```
+Cards can evolve through three stages:
 
-To run the deployment to Sepolia, you need an account with funds to send the transaction. The provided Hardhat configuration includes a Configuration Variable called `SEPOLIA_PRIVATE_KEY`, which you can use to set the private key of the account you want to use.
+- Stage 0: Base Card
+- Stage 1: First Evolution
+- Stage 2: Final Evolution
 
-You can set the `SEPOLIA_PRIVATE_KEY` variable using the `hardhat-keystore` plugin or by setting it as an environment variable.
+Evolution preserves the original NFT token ID
+and ownership while updating its metadata.
 
-To set the `SEPOLIA_PRIVATE_KEY` config variable using `hardhat-keystore`:
+Player experience and level validation will be
+handled by the off-chain backend.
 
-```shell
-npx hardhat keystore set SEPOLIA_PRIVATE_KEY
-```
+## Card Fusion
 
-After setting the variable, you can run the deployment with the Sepolia network:
+Players can combine two eligible NFT cards
+to create a new NFT card.
 
-```shell
-npx hardhat ignition deploy --network sepolia ignition/modules/Counter.ts
-```
+Requirements:
+
+- Both cards must belong to the caller.
+- Both cards must have reached evolution stage 1.
+- A valid fusion recipe must exist.
+- Fusion result metadata must be configured.
+
+The original NFTs are burned and a new NFT
+is minted in a single atomic transaction.
+
+## Security
+
+The smart contract implements:
+
+- OpenZeppelin Ownable access control
+- OpenZeppelin ReentrancyGuard
+- NFT ownership validation
+- Metadata validation
+- Checks-Effects-Interactions pattern
+- ERC-721 receiver compatibility checks
+- Atomic fusion transactions
+
+The contract has passed local automated tests
+but has not undergone an independent security audit.
+
+## Network
+
+Target network: Ethereum Sepolia Testnet
+
+Required configuration variables:
+
+- SEPOLIA_RPC_URL
+- SEPOLIA_PRIVATE_KEY
+
+Never commit private keys or credentials.
+
+## Development Status
+
+- Smart Contract Development: Completed
+- Security Hardening: Completed
+- Automated Testing: Completed
+- Sepolia Deployment: Pending
+- Contract Verification: Pending
+- Backend Integration: Pending
+- Frontend Integration: Pending
+
+This project is developed for educational
+and portfolio purposes.

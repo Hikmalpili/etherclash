@@ -4,10 +4,15 @@ pragma solidity ^0.8.28;
 
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
+import "@openzeppelin/contracts/token/ERC721/utils/ERC721Utils.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-contract EtherClashNFT is ERC721URIStorage, Ownable {
-
+contract EtherClashNFT is
+    ERC721URIStorage,
+    Ownable,
+    ReentrancyGuard
+{
     // ========================================
     // STATE VARIABLES
     // ========================================
@@ -66,6 +71,11 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
         uint256 resultCardType
     );
 
+    event FusionMetadataUpdated(
+        uint256 indexed cardTypeId,
+        string metadataURI
+    );
+
     // ========================================
     // CONSTRUCTOR
     // ========================================
@@ -74,7 +84,6 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
         ERC721("EtherClash Cards", "ECLASH")
         Ownable(msg.sender)
     {
-        // Register 12 initial card types
         for (uint256 i = 1; i <= 12; i++) {
             _registerCardType(i);
         }
@@ -111,23 +120,18 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
     }
 
     // ========================================
-    // NFT MINTING
+    // INTERNAL SAFE CARD MINTING
     // ========================================
 
-    function mintCard(
+    function _mintCard(
         address player,
         uint256 cardTypeId,
-        string calldata metadataURI
-    ) external onlyOwner returns (uint256) {
+        string memory metadataURI
+    ) internal returns (uint256) {
 
         require(
-            cardTypeId > 0,
-            "Invalid card type"
-        );
-
-        require(
-            registeredCardTypes[cardTypeId],
-            "Card type not registered"
+            bytes(metadataURI).length > 0,
+            "Invalid metadata URI"
         );
 
         uint256 tokenId = nextTokenId;
@@ -139,8 +143,10 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
             evolutionStage: 0
         });
 
-        _safeMint(player, tokenId);
+        // Create NFT ownership
+        _mint(player, tokenId);
 
+        // Set metadata before external callback
         _setTokenURI(tokenId, metadataURI);
 
         emit CardMinted(
@@ -149,7 +155,43 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
             cardTypeId
         );
 
+        // Verify ERC721 receiver compatibility
+        ERC721Utils.checkOnERC721Received(
+            msg.sender,
+            address(0),
+            player,
+            tokenId,
+            ""
+        );
+
         return tokenId;
+    }
+
+    // ========================================
+    // NFT MINTING
+    // ========================================
+
+    function mintCard(
+        address player,
+        uint256 cardTypeId,
+        string calldata metadataURI
+    ) external onlyOwner nonReentrant returns (uint256) {
+
+        require(
+            cardTypeId > 0,
+            "Invalid card type"
+        );
+
+        require(
+            registeredCardTypes[cardTypeId],
+            "Card type not registered"
+        );
+
+        return _mintCard(
+            player,
+            cardTypeId,
+            metadataURI
+        );
     }
 
     // ========================================
@@ -160,7 +202,7 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
         uint256 tokenId,
         address expectedOwner,
         string calldata newMetadataURI
-    ) external onlyOwner {
+    ) external onlyOwner nonReentrant {
 
         address player = _ownerOf(tokenId);
 
@@ -263,6 +305,29 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
         );
 
         fusionMetadataURIs[cardTypeId] = metadataURI;
+
+        emit FusionMetadataUpdated(
+            cardTypeId,
+            metadataURI
+        );
+    }
+
+    // ========================================
+    // INTERNAL CARD BURNING
+    // ========================================
+
+    function _burnCard(
+        uint256 tokenId
+    ) internal {
+
+        // Clear stored metadata before burning
+        _setTokenURI(tokenId, "");
+
+        // Delete game card data
+        delete cards[tokenId];
+
+        // Destroy NFT ownership
+        _burn(tokenId);
     }
 
     // ========================================
@@ -272,7 +337,7 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
     function fuseCards(
         uint256 tokenIdA,
         uint256 tokenIdB
-    ) external returns (uint256) {
+    ) external nonReentrant returns (uint256) {
 
         require(
             tokenIdA != tokenIdB,
@@ -318,34 +383,15 @@ contract EtherClashNFT is ERC721URIStorage, Ownable {
             "Fusion metadata not configured"
         );
 
-        // Burn original NFTs
-        _burn(tokenIdA);
-        _burn(tokenIdB);
+        // Burn both original cards
+        _burnCard(tokenIdA);
+        _burnCard(tokenIdB);
 
-        // Delete original card data
-        delete cards[tokenIdA];
-        delete cards[tokenIdB];
-
-        // Generate new token ID
-        uint256 newTokenId = nextTokenId;
-
-        nextTokenId++;
-
-        // Store new card data
-        cards[newTokenId] = Card({
-            cardTypeId: resultCardType,
-            evolutionStage: 0
-        });
-
-        // Mint new NFT
-        _safeMint(msg.sender, newTokenId);
-
-        _setTokenURI(newTokenId, metadataURI);
-
-        emit CardMinted(
+        // Mint the resulting NFT
+        uint256 newTokenId = _mintCard(
             msg.sender,
-            newTokenId,
-            resultCardType
+            resultCardType,
+            metadataURI
         );
 
         emit CardFused(
